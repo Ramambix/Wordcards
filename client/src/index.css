@@ -1,0 +1,51 @@
+:root {
+  --bg: #f6efe8;
+  --bg-2: #f3e7f0;
+  --ink: #3d3348;
+  --muted: #7a6d80;
+  --card: rgba(255, 252, 248, 0.86);
+  --line: #eadfd6;
+  --lilac: #c9b6e4;
+  --peach: #f3c9b8;
+  --mint: #bfe3d0;
+  --butter: #f6e2a1;
+  --rose: #efb7c3;
+  --accent: #b57bb6;
+  --accent-ink: #fffaf6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: Manrope, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(900px 420px at -10% -10%, #f8d5c4 0%, transparent 55%),
+    radial-gradient(800px 480px at 110% 0%, #dcc7f0 0%, transparent 50%),
+    radial-gradient(700px 500px at 50% 110%, #cde9dc 0%, transparent 46%),
+    var(--bg);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

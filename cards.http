@@ -1,0 +1,250 @@
+@baseUrl = http://localhost:3000
+
+### Регистрация
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "new.student@wordcards.local",
+  "password": "Student123!"
+}
+
+### Вход администратора
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@wordcards.local",
+  "password": "Admin123!"
+}
+
+### Вход студента
+# @name studentLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "student@wordcards.local",
+  "password": "Student123!"
+}
+
+### Профиль текущего пользователя
+GET {{baseUrl}}/profile
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Профиль без токена (401)
+GET {{baseUrl}}/profile
+
+### Список пользователей (admin)
+GET {{baseUrl}}/users
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Список пользователей студентом (403)
+GET {{baseUrl}}/users
+Authorization: Bearer {{studentLogin.response.body.token}}
+
+
+### Список всех карточек
+GET {{baseUrl}}/cards
+
+### Фильтр: только глаголы
+GET {{baseUrl}}/cards?partOfSpeech=verb
+
+### Фильтр: французский язык + поиск
+GET {{baseUrl}}/cards?language=fr&q=apprendre
+
+### Одна карточка по id
+GET {{baseUrl}}/cards/2
+
+### Карточка не найдена (404)
+GET {{baseUrl}}/cards/999
+
+### Некорректный id (400)
+GET {{baseUrl}}/cards/abc
+
+### Создать карточку (admin)
+POST {{baseUrl}}/cards
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "word": "casa",
+  "translation": "дом",
+  "language": "es",
+  "partOfSpeech": "noun",
+  "example": "La casa es grande.",
+  "difficulty": "easy",
+  "deckId": 2,
+  "conjugation": null,
+  "progress": {
+    "repetitions": 0,
+    "ease": 2.5,
+    "lastReviewed": null,
+    "status": "new"
+  }
+}
+
+### Создать карточку без токена (401)
+POST {{baseUrl}}/cards
+Content-Type: application/json
+
+{
+  "word": "casa",
+  "translation": "дом",
+  "language": "es",
+  "partOfSpeech": "noun"
+}
+
+### Создать карточку студентом (403)
+POST {{baseUrl}}/cards
+Authorization: Bearer {{studentLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "word": "casa",
+  "translation": "дом",
+  "language": "es",
+  "partOfSpeech": "noun"
+}
+
+### Создать карточку без обязательных полей (400)
+POST {{baseUrl}}/cards
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "word": "bonjour"
+}
+
+### Полное обновление карточки
+PUT {{baseUrl}}/cards/2
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "word": "flashcard",
+  "translation": "учебная карточка",
+  "language": "en",
+  "partOfSpeech": "noun",
+  "example": "Each flashcard has a word and a translation.",
+  "conjugation": null,
+  "progress": {
+    "repetitions": 10,
+    "ease": 3.0,
+    "lastReviewed": "2026-09-16",
+    "status": "mastered"
+  }
+}
+
+### Частичное обновление прогресса
+PATCH {{baseUrl}}/cards/3
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "progress": {
+    "repetitions": 2,
+    "ease": 2.3,
+    "lastReviewed": "2026-09-16",
+    "status": "learning"
+  }
+}
+
+### Пагинация
+GET {{baseUrl}}/cards?limit=2&offset=0
+
+### Список колод
+GET {{baseUrl}}/decks
+
+### Колода с карточками
+GET {{baseUrl}}/decks/1
+
+### Дубликат слова (409)
+POST {{baseUrl}}/cards
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "word": "flashcard",
+  "translation": "карточка",
+  "language": "en",
+  "partOfSpeech": "noun"
+}
+
+### Удалить карточку
+DELETE {{baseUrl}}/cards/1
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+
+@mongoWord = flashcard
+@mongoDeleteWord = mesa
+
+### Список карточек в MongoDB
+GET {{baseUrl}}/mongo/cards
+
+### Поиск по тегу (массив tags)
+GET {{baseUrl}}/mongo/cards?tag=verb
+
+### Одна карточка MongoDB
+GET {{baseUrl}}/mongo/cards/{{mongoWord}}
+
+### Создать карточку в MongoDB
+POST {{baseUrl}}/mongo/cards
+Content-Type: application/json
+
+{
+  "word": "mesa",
+  "translation": "стол",
+  "language": "es",
+  "partOfSpeech": "noun",
+  "example": "La mesa es grande.",
+  "difficulty": "easy",
+  "tags": ["noun", "home"],
+  "conjugation": null,
+  "progress": {
+    "repetitions": 0,
+    "ease": 2.5,
+    "status": "new"
+  },
+  "notes": [{ "text": "Существительное женского рода" }]
+}
+
+### Добавить заметку во вложенный массив notes
+POST {{baseUrl}}/mongo/cards/{{mongoWord}}/notes
+Content-Type: application/json
+
+{
+  "text": "Повторить спряжение вечером"
+}
+
+### Добавить тег в массив tags
+POST {{baseUrl}}/mongo/cards/{{mongoWord}}/tags
+Content-Type: application/json
+
+{
+  "tag": "important"
+}
+
+### Увеличить повторения во вложенном progress
+PATCH {{baseUrl}}/mongo/cards/{{mongoWord}}/progress
+
+### Частичное обновление карточки MongoDB
+PATCH {{baseUrl}}/mongo/cards/{{mongoWord}}
+Content-Type: application/json
+
+{
+  "difficulty": "easy"
+}
+
+### Полное обновление карточки MongoDB
+PUT {{baseUrl}}/mongo/cards/{{mongoWord}}
+Content-Type: application/json
+
+{
+  "difficulty": "easy",
+  "tags": ["noun", "study"]
+}
+
+### Удалить карточку MongoDB (сначала POST mesa)
+DELETE {{baseUrl}}/mongo/cards/{{mongoDeleteWord}}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — WordCards</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="auth-page">
+    <form class="auth-card" id="login-form">
+      <h1 class="brand">WordCards</h1>
+      <p class="lead">Вход в приложение для изучения слов</p>
+      <div class="error" id="error"></div>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required autocomplete="email">
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password">
+      <button type="submit">Войти</button>
+      <p class="switch">Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
+    </form>
+  </main>
+  <script src="/auth.js"></script>
+  <script>
+    getCurrentUser().then((user) => {
+      if (user) {
+        window.location.replace('/');
+      }
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      showError('error', '');
+      const { ok, data } = await api('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+
+      if (!ok) {
+        showError('error', data.error || 'Не удалось войти');
+        return;
+      }
+
+      setToken(data.token);
+      window.location.href = '/';
+    });
+  </script>
+</body>
+</html>

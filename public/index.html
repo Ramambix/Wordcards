@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WordCards</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app-shell">
+  <header class="topbar">
+    <h1>WordCards</h1>
+    <div class="who">
+      <span id="who">Проверяем сессию…</span>
+      <button class="secondary" id="logout" type="button">Выйти</button>
+    </div>
+  </header>
+  <main class="page">
+    <h2>Карточки</h2>
+    <p id="hint">После входа здесь будет каталог слов.</p>
+    <section class="cards" id="cards"></section>
+  </main>
+  <script src="/auth.js"></script>
+  <script>
+    const whoEl = document.getElementById('who');
+    const cardsEl = document.getElementById('cards');
+    const hintEl = document.getElementById('hint');
+
+    document.getElementById('logout').addEventListener('click', () => {
+      clearToken();
+      window.location.href = '/login';
+    });
+
+    (async () => {
+      const user = await getCurrentUser();
+      if (!user) {
+        window.location.replace('/login');
+        return;
+      }
+
+      whoEl.innerHTML = `${user.email} <span class="role">${user.role}</span>`;
+      hintEl.textContent = user.role === 'admin'
+        ? 'Ты администратор: каталог слов можно менять через API.'
+        : 'Ты вошёл как студент: карточки можно просматривать.';
+
+      const { ok, data } = await api('/cards');
+      if (!ok) {
+        cardsEl.innerHTML = '<article class="card"><p>Не удалось загрузить карточки.</p></article>';
+        return;
+      }
+
+      const escapeHtml = (value) => String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+
+      cardsEl.innerHTML = data.items.map((card) => `
+        <article class="card">
+          <h2>${escapeHtml(card.word)}</h2>
+          <p>${escapeHtml(card.translation)}</p>
+          <div class="meta">${escapeHtml(card.language)} · ${escapeHtml(card.partOfSpeech)} · ${escapeHtml(card.difficulty)}</div>
+        </article>
+      `).join('');
+    })();
+  </script>
+</body>
+</html>

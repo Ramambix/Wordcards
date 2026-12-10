@@ -1,0 +1,12 @@
+.git
+.vscode
+.tools
+node_modules
+**/node_modules
+client/dist
+dist
+.pgdata
+.pgdata-logs
+.mongo-data
+.env*
+*.log

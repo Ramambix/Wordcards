@@ -1,0 +1,13 @@
+node_modules/
+.tools/
+.pgdata/
+.pgdata-logs/
+.mongo-data/
+.vscode/
+.DS_Store
+*.log
+.env
+.env.docker
+.env*
+!.env.example
+!.env.docker.example
