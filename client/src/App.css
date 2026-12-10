@@ -165,6 +165,11 @@ button.danger {
   color: #8a3d52;
 }
 
+button.learned-button {
+  background: #dcefe5;
+  color: #3d6d58;
+}
+
 button.ghost {
   background: transparent;
   color: var(--muted);
@@ -189,6 +194,23 @@ button.ghost {
 .stats span {
   color: var(--muted);
   font-size: 13px;
+}
+
+.student-progress h2 {
+  margin-bottom: 8px;
+}
+
+.student-progress p {
+  margin: 0 0 8px;
+}
+
+.student-progress strong {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 28px;
+}
+
+.student-progress .hint {
+  margin-top: 8px;
 }
 
 .banner {

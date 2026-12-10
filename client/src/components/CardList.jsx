@@ -4,8 +4,10 @@ import {
   addCard,
   deleteCard as deleteCardRequest,
   fetchCards,
+  fetchMyProgress,
   getErrorMessage,
   TOKEN_KEY,
+  updateMyProgress,
   updateCard
 } from '../api';
 import {
@@ -28,7 +30,12 @@ function conjugationText(conjugation) {
 
 export function CardList({ user }) {
   const isAdmin = user?.role === 'admin';
+  const canTrackProgress = user?.role === 'user';
   const [cards, setCards] = useState([]);
+  const [learnedCardIds, setLearnedCardIds] = useState(() => new Set());
+  const [savingProgressIds, setSavingProgressIds] = useState(() => new Set());
+  const [progressLoading, setProgressLoading] = useState(false);
+  const [progressError, setProgressError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -46,6 +53,36 @@ export function CardList({ user }) {
   const [catalogRevision, setCatalogRevision] = useState(0);
   const socketRef = useRef(null);
   const languageFilterRef = useRef(languageFilter);
+
+  useEffect(() => {
+    if (!canTrackProgress) {
+      setLearnedCardIds(new Set());
+      setProgressError(null);
+      setProgressLoading(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setProgressLoading(true);
+    setProgressError(null);
+    fetchMyProgress({ signal: controller.signal })
+      .then(({ data }) => {
+        setLearnedCardIds(new Set(data.items.map((item) => item.cardId)));
+      })
+      .catch((err) => {
+        const message = getErrorMessage(err);
+        if (message) {
+          setProgressError(message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setProgressLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [canTrackProgress, user?.id]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 400);
@@ -170,6 +207,10 @@ export function CardList({ user }) {
   });
 
   const submitCard = async () => {
+    if (!isAdmin) {
+      return;
+    }
+
     const payload = toPayload(form);
     if (!payload.word || !payload.translation) {
       return;
@@ -215,6 +256,10 @@ export function CardList({ user }) {
   };
 
   const editCard = (card) => {
+    if (!isAdmin) {
+      return;
+    }
+
     setEditingId(card.id);
     setForm({
       word: card.word,
@@ -228,6 +273,10 @@ export function CardList({ user }) {
   };
 
   const removeCard = async (id) => {
+    if (!isAdmin) {
+      return;
+    }
+
     const previous = cards.find((card) => card.id === id);
     setNotice(null);
     setSaving(true);
@@ -245,6 +294,47 @@ export function CardList({ user }) {
       setNotice(getErrorMessage(err) || 'Не удалось удалить карточку. Войдите как admin.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const toggleLearned = async (cardId) => {
+    if (!canTrackProgress || progressLoading || savingProgressIds.has(cardId)) {
+      return;
+    }
+
+    const wasLearned = learnedCardIds.has(cardId);
+    const learned = !wasLearned;
+    setProgressError(null);
+    setLearnedCardIds((current) => {
+      const next = new Set(current);
+      if (learned) {
+        next.add(cardId);
+      } else {
+        next.delete(cardId);
+      }
+      return next;
+    });
+    setSavingProgressIds((current) => new Set(current).add(cardId));
+
+    try {
+      await updateMyProgress(cardId, learned);
+    } catch (err) {
+      setLearnedCardIds((current) => {
+        const next = new Set(current);
+        if (wasLearned) {
+          next.add(cardId);
+        } else {
+          next.delete(cardId);
+        }
+        return next;
+      });
+      setProgressError(getErrorMessage(err) || 'Не удалось сохранить прогресс');
+    } finally {
+      setSavingProgressIds((current) => {
+        const next = new Set(current);
+        next.delete(cardId);
+        return next;
+      });
     }
   };
 
@@ -270,26 +360,39 @@ export function CardList({ user }) {
           </article>
         </section>
 
-        <section className="panel">
-          <CardForm
-            form={form}
-            onChange={setForm}
-            onSubmit={submitCard}
-            onCancel={() => {
-              setEditingId(null);
-              setForm(EMPTY_FORM);
-            }}
-            editingId={editingId}
-          />
-          {!isAdmin ? (
-            <p className="hint">Создание и удаление сохранятся на сервере после входа admin.</p>
-          ) : null}
-        </section>
+        {isAdmin ? (
+          <section className="panel">
+            <CardForm
+              form={form}
+              onChange={setForm}
+              onSubmit={submitCard}
+              onCancel={() => {
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+              }}
+              editingId={editingId}
+            />
+          </section>
+        ) : canTrackProgress ? (
+          <section className="panel student-progress">
+            <h2>Мой прогресс</h2>
+            <p>
+              <strong>{learnedCardIds.size}</strong> слов выучено
+            </p>
+            <p className="hint">Отмечайте слова, которые уже запомнили.</p>
+          </section>
+        ) : (
+          <section className="panel">
+            <h2>Изучение слов</h2>
+            <p className="hint">Войдите как студент, чтобы отмечать выученные слова.</p>
+          </section>
+        )}
       </aside>
 
       <section className="catalog">
         {saving ? <p className="banner ok">Сохраняем на сервере…</p> : null}
         {notice ? <p className="banner error">{notice}</p> : null}
+        {progressError ? <p className="banner error">{progressError}</p> : null}
 
         <div className="toolbar">
           <div className="catalog-head">
@@ -382,14 +485,30 @@ export function CardList({ user }) {
                 {conjugationText(card.conjugation) ? (
                   <p className="conjugation">{conjugationText(card.conjugation)}</p>
                 ) : null}
-                <div className="item-actions">
-                  <button type="button" className="secondary" onClick={() => editCard(card)}>
-                    Изменить
+                {isAdmin ? (
+                  <div className="item-actions">
+                    <button type="button" className="secondary" onClick={() => editCard(card)}>
+                      Изменить
+                    </button>
+                    <button type="button" className="danger" onClick={() => removeCard(card.id)}>
+                      Удалить
+                    </button>
+                  </div>
+                ) : canTrackProgress ? (
+                  <button
+                    type="button"
+                    className={learnedCardIds.has(card.id) ? 'learned-button' : 'secondary'}
+                    aria-pressed={learnedCardIds.has(card.id)}
+                    disabled={progressLoading || savingProgressIds.has(card.id)}
+                    onClick={() => toggleLearned(card.id)}
+                  >
+                    {savingProgressIds.has(card.id)
+                      ? 'Сохраняем…'
+                      : learnedCardIds.has(card.id)
+                        ? 'Выучено · снять отметку'
+                        : 'Отметить выученным'}
                   </button>
-                  <button type="button" className="danger" onClick={() => removeCard(card.id)}>
-                    Удалить
-                  </button>
-                </div>
+                ) : null}
               </li>
             ))}
           </ul>

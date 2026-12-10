@@ -37,3 +37,6 @@ export const fetchCards = (params, config = {}) => api.get('/cards', { params, .
 export const addCard = (card) => api.post('/cards', card);
 export const updateCard = (id, card) => api.patch(`/cards/${id}`, card);
 export const deleteCard = (id) => api.delete(`/cards/${id}`);
+export const fetchMyProgress = (config = {}) => api.get('/progress/me', config);
+export const updateMyProgress = (cardId, learned) =>
+  api.put(`/progress/me/${cardId}`, { learned });

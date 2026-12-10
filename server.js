@@ -7,7 +7,7 @@ const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const { Op } = require('sequelize');
-const { sequelize, Card, Deck, Progress, User } = require('./models');
+const { sequelize, Card, Deck, LearningProgress, Progress, User } = require('./models');
 const { HttpError } = require('./lib/httpError');
 const { requireAuth, requireAdmin } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
@@ -331,6 +331,8 @@ app.get('/api', (req, res) => {
       'PUT /cards/:id': 'Полностью обновить карточку (admin)',
       'PATCH /cards/:id': 'Частично обновить карточку (admin)',
       'DELETE /cards/:id': 'Удалить карточку (admin)',
+      'GET /progress/me': 'Личный прогресс текущего пользователя',
+      'PUT /progress/me/:cardId': 'Отметить карточку выученной или снять отметку',
       'GET /decks': 'Список колод',
       'GET /decks/:id': 'Колода с карточками',
       'GET /mongo/cards': 'Карточки в MongoDB',
@@ -366,6 +368,51 @@ app.get('/users', requireAuth, requireAdmin, async (req, res, next) => {
       count: users.length,
       items: users.map((user) => user.toSafeJSON())
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/progress/me', requireAuth, async (req, res, next) => {
+  try {
+    const items = await LearningProgress.findAll({
+      where: { userId: req.user.id, learned: true },
+      attributes: ['cardId', 'learnedAt'],
+      order: [['cardId', 'ASC']]
+    });
+
+    res.json({
+      items: items.map((item) => ({
+        cardId: item.cardId,
+        learnedAt: item.learnedAt
+      }))
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put('/progress/me/:cardId', requireAuth, async (req, res, next) => {
+  try {
+    const cardId = parseId(req.params.cardId);
+    if (!req.body || typeof req.body.learned !== 'boolean') {
+      throw new HttpError(400, 'Поле learned должно быть логическим значением');
+    }
+
+    const card = await Card.findByPk(cardId);
+    if (!card) {
+      throw new HttpError(404, `Карточка с id=${cardId} не найдена`);
+    }
+
+    const learnedAt = req.body.learned ? new Date().toISOString().slice(0, 10) : null;
+    await LearningProgress.upsert({
+      userId: req.user.id,
+      cardId,
+      learned: req.body.learned,
+      learnedAt
+    });
+
+    res.json({ cardId, learned: req.body.learned, learnedAt });
   } catch (error) {
     next(error);
   }
